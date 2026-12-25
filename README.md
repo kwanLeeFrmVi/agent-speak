@@ -90,6 +90,31 @@ To see what would be spoken without playing it:
 echo '{"last_assistant_message":"Tests pass."}' | AGENT_SPEAK_DRY=1 ~/.local/bin/agent-speak Claude
 ```
 
+## How it compares
+
+All of these work with Claude Code and Codex on macOS. Checked on 25 December 2026 from each project's docs and, where those were unclear, its code.
+
+| Project | What you hear | Voice | Approval alerts | Other systems | Needs |
+| --- | --- | --- | --- | --- | --- |
+| **agent-speak** | Agent name and the start of its reply | Your Siri voice, or any Mac voice | Claude Code, Codex | No | `jq`; Apple's command line tools for Siri voices |
+| [Heard](https://github.com/heardlabs/heard) | Short summary of the work | Kokoro on your Mac, or cloud voices | Claude Code, Codex | No | Paid app after a trial, or the free engine built with Python (350 MB voice) |
+| [Aloud](https://github.com/softcane/aloud) | Short summary, or the full reply on request | Kokoro on your Mac | Claude Code, Codex | No | Homebrew, Python 3.11 or 3.12; turned on per session |
+| [Voxlert](https://github.com/settinghead/voxlert) | A line written by an AI model, in character | Game characters, generated on your computer | Claude Code | Windows, Linux | Node.js; a local speech server (about 8 GB for the recommended one); a model API key or local model for custom lines |
+| [peon-ping](https://github.com/PeonPing/peon-ping) | Recorded game lines; can also speak the project and status | Sound packs; optional system or cloud voices | Claude Code, Codex | Windows, Linux | Python 3 (not on Windows) |
+| [Code-Notify](https://github.com/mylee04/code-notify) | A fixed phrase, such as "Codex completed the task" | Mac or Windows system voice | Claude Code, if you turn it on | Windows, Linux (no voice on Linux) | Homebrew, npm or a script |
+
+**Choose agent-speak** if you want your own Siri voice, a few words about what happened, and a small install with no account, API key or voice model to download.
+
+**Choose another** if you want:
+
+- Windows or Linux, or many more agents: peon-ping
+- a real summary instead of the first few words: Heard or Aloud
+- to talk back to your agents: Heard's paid app
+- character voices: Voxlert or peon-ping
+- desktop, Slack or Discord notifications: Code-Notify
+
+Keep in mind that the default voice here relies on [a private part of macOS](#your-siri-voice), so an update could break it.
+
 ## Uninstall
 
 ```sh
