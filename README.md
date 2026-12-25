@@ -32,6 +32,20 @@ Edit `~/.config/agent-speak/config`. Changes apply from the next message.
 | `voice` | empty | A name from `say -v '?'`; empty uses the system voice |
 | `vietnamese_voice` | `Linh (Vietnamese (Vietnam))` | Used when a reply contains Vietnamese letters |
 
+### Better voices
+
+The voices that come with macOS are basic. Apple's free Premium and Enhanced voices sound more natural:
+
+1. Open **System Settings > Accessibility > Read & Speak** and find **System Voice**.
+2. Open its voice list and download a voice, such as **Zoe (Premium)** or **Ava (Premium)** for US English. You don't need to select it as your System Voice.
+3. Run `say -v '?'` to get its exact name, then set it in the config:
+
+```ini
+voice = Zoe (Premium)
+```
+
+Siri voices don't work, including the expressive ones in macOS 27. `say` can't select them, and in testing on macOS 27.0.1 it used Samantha even with a Siri voice set as the System Voice.
+
 ## How it works
 
 The installer copies `agent-speak` to `~/.local/bin` and adds a `Stop` hook to `~/.claude/settings.json` and `~/.codex/hooks.json`. It keeps your other hooks and backs up a file before changing it.
