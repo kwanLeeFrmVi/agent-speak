@@ -59,7 +59,7 @@ case "${1:-}" in
   --uninstall)
     remove_hook "$claude/settings.json" Claude
     remove_hook "$codex/hooks.json" Codex
-    rm -f "$bin" "$bin-voice.swift" "$bin-siri"
+    rm -f "$bin" "$bin-voice.swift" "$bin-siri" "$(dirname "$config")/lock" "$(dirname "$config")/queue"
     echo "Uninstalled. Your settings are still in $config"
     exit ;;
   '') ;;

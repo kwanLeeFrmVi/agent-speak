@@ -7,7 +7,7 @@ volume = 0.5
 speed = 190
 
 # Longest message to speak, in characters
-max_chars = 140
+max_chars = 60
 
 # Voices to try in order, separated by |   (empty = system voice)
 # siri = the voice set in System Settings > Siri. Other names: say -v '?'

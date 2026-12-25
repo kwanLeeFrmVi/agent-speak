@@ -2,7 +2,7 @@
 
 Speaks a short message on macOS when Claude Code or Codex finishes a response, using your Siri voice.
 
-You hear the agent's name and the first sentence of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
+You hear the agent's name and a few words from the start of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
 
 ## Install
 
@@ -28,7 +28,7 @@ Edit `~/.config/agent-speak/config`. Changes apply from the next message.
 | --- | --- | --- |
 | `volume` | `0.5` | `0` is silent, `1` is full system volume |
 | `speed` | `190` | Words per minute; Siri voices ignore it |
-| `max_chars` | `140` | Longest message to speak, in characters |
+| `max_chars` | `60` | Longest message to speak, in characters |
 | `voice` | `siri` | Voices to try in order, separated by `\|`; empty uses the system voice |
 | `vietnamese_voice` | `Linh (Vietnamese (Vietnam))` | The same, for replies that contain Vietnamese letters |
 
@@ -70,7 +70,7 @@ for v in AVSpeechSynthesisVoice.speechVoices() where v.identifier.contains("siri
 
 The installer puts `agent-speak` and its voice helpers in `~/.local/bin` and adds a `Stop` hook to `~/.claude/settings.json` and `~/.codex/hooks.json`. It keeps your other hooks and backs up a file before changing it.
 
-Speech runs in the background, so agents don't wait for it. If several finish together, they speak one at a time. Everything runs on your Mac.
+Speech runs in the background, so agents don't wait for it. They never talk over each other: if several finish while one is speaking, you hear one message, such as "3 agents finished". Everything runs on your Mac.
 
 To see what would be spoken without playing it:
 
