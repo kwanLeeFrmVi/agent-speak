@@ -121,7 +121,14 @@ Keep in mind that the default voice here relies on [a private part of macOS](#yo
 curl -fsSL https://raw.githubusercontent.com/kwanLeeFrmVi/agent-speak/main/install.sh | bash -s -- --uninstall
 ```
 
-This removes the hooks and the script, and keeps your settings file.
+This removes the hooks, the script and its voice helpers. Restart any open Claude Code or Codex sessions afterwards.
+
+It leaves these behind, all safe to delete:
+
+- `~/.config/agent-speak`: your settings, kept in case you reinstall
+- `~/.claude/settings.json.agent-speak.bak` and `~/.codex/hooks.json.agent-speak.bak`: backups of your files from before the last change
+
+Codex also keeps its record that you trusted the hooks, in `~/.codex/config.toml`. It has no effect once the hooks are gone.
 
 ## Credits
 
