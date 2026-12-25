@@ -1,8 +1,10 @@
 # agent-speak
 
-Speaks a short message on macOS when Claude Code or Codex finishes a response, using your Siri voice.
+Speaks a short message on macOS when Claude Code or Codex finishes a response or needs your approval, using your Siri voice.
 
 You hear the agent's name and a few words from the start of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
+
+When an agent is waiting for you, you hear "Claude needs your approval". Claude Code sends this after about 6 seconds, so you won't hear it if you answer right away.
 
 **Hear it** (GitHub mutes videos, so turn the sound on):
 
@@ -22,7 +24,7 @@ Then hear it for yourself:
 echo '{"last_assistant_message":"Your agents can talk now."}' | ~/.local/bin/agent-speak Claude
 ```
 
-**Codex needs one more step.** It ignores new hooks until you approve them: run `codex`, type `/hooks`, and trust the Stop hook that ends in `agent-speak Codex`.
+**Codex needs one more step.** It ignores new hooks until you approve them: run `codex`, type `/hooks`, and trust the two hooks that end in `agent-speak Codex` (Stop and PermissionRequest).
 
 Sessions that are already open may need a restart.
 
@@ -78,7 +80,7 @@ for v in AVSpeechSynthesisVoice.speechVoices() where v.identifier.contains("siri
 
 ## How it works
 
-The installer puts `agent-speak` and its voice helpers in `~/.local/bin` and adds a `Stop` hook to `~/.claude/settings.json` and `~/.codex/hooks.json`. It keeps your other hooks and backs up a file before changing it.
+The installer puts `agent-speak` and its voice helpers in `~/.local/bin` and adds two hooks each to `~/.claude/settings.json` and `~/.codex/hooks.json`: one for finished responses and one for approval requests. It keeps your other hooks and backs up a file before changing it.
 
 Speech runs in the background, so agents don't wait for it. They never talk over each other: if several finish while one is speaking, you hear one message, such as "3 agents finished". Everything runs on your Mac.
 

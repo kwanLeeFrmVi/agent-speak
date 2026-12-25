@@ -21,29 +21,33 @@ codex="${CODEX_HOME:-$HOME/.codex}"
 [ "$(uname)" = Darwin ] || { echo "agent-speak needs macOS." >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required: brew install jq" >&2; exit 1; }
 
+backed_up=
 # edit_json <file> <jq args...>: writes only if the result differs, after a backup
 edit_json() {
   local file=$1 old new; shift
   if [ -s "$file" ]; then old=$(cat "$file"); else old='{}'; fi
   new=$(jq "$@" <<<"$old") || { echo "Could not update $file; left unchanged." >&2; exit 1; }
   [ "$(jq -S . <<<"$old")" = "$(jq -S . <<<"$new")" ] && return
-  [ ! -s "$file" ] || cp -p "$file" "$file.agent-speak.bak"
+  case "$backed_up" in *"|$file|"*) ;; *) [ ! -s "$file" ] || cp -p "$file" "$file.agent-speak.bak" ;; esac
+  backed_up="$backed_up|$file|"
   printf '%s\n' "$new" > "$file"
   echo "Updated $file"
 }
 
+# add_hook <file> <agent> <event> [matcher]
 add_hook() {
-  edit_json "$1" --arg c "$bin $2" '
-    if any(.hooks.Stop[]?.hooks[]?; .command == $c) then .
-    else .hooks.Stop += [{hooks: [{type: "command", command: $c, timeout: 10}]}] end'
+  edit_json "$1" --arg c "$bin $2" --arg e "$3" --arg m "${4:-}" '
+    if any(.hooks[$e][]?.hooks[]?; .command == $c) then .
+    else .hooks[$e] += [(if $m == "" then {} else {matcher: $m} end) + {hooks: [{type: "command", command: $c, timeout: 10}]}] end'
 }
 
+# remove_hook <file> <agent> <event>
 remove_hook() {
   [ -s "$1" ] || return 0
-  edit_json "$1" --arg c "$bin $2" '
-    if any(.hooks.Stop[]?.hooks[]?; .command == $c) then
-      .hooks.Stop |= (map(.hooks |= map(select(.command != $c))) | map(select(.hooks != [])))
-      | if .hooks.Stop == [] then del(.hooks.Stop) else . end
+  edit_json "$1" --arg c "$bin $2" --arg e "$3" '
+    if any(.hooks[$e][]?.hooks[]?; .command == $c) then
+      .hooks[$e] |= (map(.hooks |= map(select(.command != $c))) | map(select(.hooks != [])))
+      | if .hooks[$e] == [] then del(.hooks[$e]) else . end
       | if .hooks == {} then del(.hooks) else . end
     else . end'
 }
@@ -66,8 +70,10 @@ build_siri() {
 
 case "${1:-}" in
   --uninstall)
-    remove_hook "$claude/settings.json" Claude
-    remove_hook "$codex/hooks.json" Codex
+    remove_hook "$claude/settings.json" Claude Stop
+    remove_hook "$claude/settings.json" Claude Notification
+    remove_hook "$codex/hooks.json" Codex Stop
+    remove_hook "$codex/hooks.json" Codex PermissionRequest
     rm -f "$bin" "$bin-voice.swift" "$bin-siri" "$(dirname "$config")/lock" "$(dirname "$config")/queue"
     echo "Uninstalled. Your settings are still in $config"
     exit ;;
@@ -83,9 +89,13 @@ install -m 644 "$src/agent-speak-voice.swift" "$bin-voice.swift"
 build_siri || echo "Siri voice not available (needs Apple silicon and: xcode-select --install). Using other voices."
 [ -e "$config" ] || cp "$src/config.example" "$config"
 
-[ ! -d "$claude" ] || add_hook "$claude/settings.json" Claude
+if [ -d "$claude" ]; then
+  add_hook "$claude/settings.json" Claude Stop
+  add_hook "$claude/settings.json" Claude Notification 'permission_prompt|elicitation_dialog|elicitation_url_dialog'
+fi
 if [ -d "$codex" ]; then
-  add_hook "$codex/hooks.json" Codex
-  echo "Codex: if you have not approved the hook yet, run codex, type /hooks, and trust: $bin Codex"
+  add_hook "$codex/hooks.json" Codex Stop
+  add_hook "$codex/hooks.json" Codex PermissionRequest
+  echo "Codex: if you have not approved both hooks yet (Stop and PermissionRequest), run codex, type /hooks, and trust: $bin Codex"
 fi
 echo "Installed. Volume, speed and voice: $config"
