@@ -3,6 +3,15 @@
 #        ./install.sh --uninstall  remove the hooks and script (keeps your config)
 set -euo pipefail
 
+# Run through curl, there are no files next to this script: download them and start again.
+if [ ! -f "${BASH_SOURCE[0]:-}" ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL "https://github.com/kwanLeeFrmVi/agent-speak/archive/${AGENT_SPEAK_REF:-main}.tar.gz" | tar -xz -C "$tmp" --strip-components 1
+  bash "$tmp/install.sh" "$@"
+  exit
+fi
+
 src=$(cd "$(dirname "$0")" && pwd)
 bin="$HOME/.local/bin/agent-speak"
 config="$HOME/.config/agent-speak/config"

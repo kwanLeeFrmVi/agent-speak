@@ -4,21 +4,29 @@ Speaks a short message on macOS when Claude Code or Codex finishes a response, u
 
 You hear the agent's name and a few words from the start of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
 
+![Demo: Claude and Codex finish tasks, and the Mac speaks a short message for each](demo.svg)
+
 ## Install
 
 You need macOS, [`jq`](https://jqlang.org) (`brew install jq` if you don't have it), and Claude Code, Codex or both.
 
 ```sh
-gh repo clone kwanLeeFrmVi/agent-speak
-cd agent-speak
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/kwanLeeFrmVi/agent-speak/main/install.sh | bash
+```
+
+Then hear it for yourself:
+
+```sh
+echo '{"last_assistant_message":"Your agents can talk now."}' | ~/.local/bin/agent-speak Claude
 ```
 
 **Codex needs one more step.** It ignores new hooks until you approve them: run `codex`, type `/hooks`, and trust the Stop hook that ends in `agent-speak Codex`.
 
 Sessions that are already open may need a restart.
 
-To update, run `git pull && ./install.sh`. Your settings are kept.
+To update, run the install command again. Your settings are kept.
+
+To read the code first, clone the repo and run `./install.sh`.
 
 ## Settings
 
@@ -75,13 +83,13 @@ Speech runs in the background, so agents don't wait for it. They never talk over
 To see what would be spoken without playing it:
 
 ```sh
-echo '{"last_assistant_message":"Tests pass."}' | AGENT_SPEAK_DRY=1 ./agent-speak Claude
+echo '{"last_assistant_message":"Tests pass."}' | AGENT_SPEAK_DRY=1 ~/.local/bin/agent-speak Claude
 ```
 
 ## Uninstall
 
 ```sh
-./install.sh --uninstall
+curl -fsSL https://raw.githubusercontent.com/kwanLeeFrmVi/agent-speak/main/install.sh | bash -s -- --uninstall
 ```
 
 This removes the hooks and the script, and keeps your settings file.
