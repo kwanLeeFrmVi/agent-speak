@@ -1,0 +1,14 @@
+# Changes apply from the next message.
+
+# 0 = silent, 1 = full system volume
+volume = 0.5
+
+# Words per minute
+speed = 190
+
+# Longest message to speak, in characters
+max_chars = 140
+
+# Names from: say -v '?'   (empty = system voice)
+voice =
+vietnamese_voice = Linh (Vietnamese (Vietnam))
