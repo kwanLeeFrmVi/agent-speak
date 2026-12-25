@@ -1,6 +1,6 @@
 # agent-speak
 
-Speaks a short message on macOS when Claude Code or Codex finishes a response, using Apple's built-in text to speech.
+Speaks a short message on macOS when Claude Code or Codex finishes a response, using your Siri voice.
 
 You hear the agent's name and the first sentence of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
 
@@ -29,44 +29,31 @@ Edit `~/.config/agent-speak/config`. Changes apply from the next message.
 | `volume` | `0.5` | `0` is silent, `1` is full system volume |
 | `speed` | `190` | Words per minute; Siri voices ignore it |
 | `max_chars` | `140` | Longest message to speak, in characters |
-| `voice` | empty | Voices to try in order, separated by `\|`; empty uses the system voice |
+| `voice` | `siri` | Voices to try in order, separated by `\|`; empty uses the system voice |
 | `vietnamese_voice` | `Linh (Vietnamese (Vietnam))` | The same, for replies that contain Vietnamese letters |
 
-### Better voices
+### Your Siri voice
 
-The voices that come with macOS are basic. Apple's free Premium and Enhanced voices sound more natural:
+By default you hear the voice you chose in **System Settings > Siri > Voice**, including the expressive voices in macOS 27 with your Pace and Expressivity. Change it there and the next message follows.
 
-1. Open **System Settings > Accessibility > Read & Speak** and find **System Voice**.
-2. Open its voice list and download a voice, such as **Zoe (Premium)** or **Ava (Premium)** for US English. You don't need to select it as your System Voice.
-3. Run `say -v '?'` to get its exact name, then set it in the config:
+The installer builds a small helper for this, which needs Apple silicon and Apple's command line tools (`xcode-select --install`). Without them, you hear your system voice instead. The expressive voices are reported to need an M3 or newer with at least 12 GB of memory.
 
-```ini
-voice = Zoe (Premium)
-```
+Good to know:
 
-### Siri voices
+- **It uses a private part of macOS.** Apple offers no public way to use Siri voices, and gives the expressive ones only to clients it knows, so the helper identifies itself as Apple's own `com.apple.siritts-tool`. A macOS update could stop this from working.
+- **Low memory pauses the expressive voices.** You then hear an older voice. In testing, the expressive one came back by itself after about 10 minutes.
 
-`say` can't use Siri voices, so these need extra tools and rely on private or undocumented parts of macOS that an update could break. List a fallback after each one, separated by `|`.
+### Other voices
 
-**Your customized Siri voice** (macOS 27, with the Pace and Expressivity sliders) uses [siri-tts-cli](https://github.com/maximilianromer/siri-tts-cli). It follows the voice you pick in **System Settings > Siri > Voice**.
+`voice` and `vietnamese_voice` take one or more voices to try in order, separated by `|`:
 
-```sh
-git clone --branch v2.0.0 https://github.com/maximilianromer/siri-tts-cli
-cd siri-tts-cli
-swift build -c release -Xlinker -undefined -Xlinker dynamic_lookup
-cp "$(swift build -c release --show-bin-path)/siri-tts" ~/.local/bin/
-codesign --force --sign - ~/.local/bin/siri-tts
-```
+| Value | Voice |
+| --- | --- |
+| `siri` | Your Siri voice |
+| A name from `say -v '?'` | That voice, such as `Zoe (Premium)`. Download more in **System Settings > Accessibility > Read & Speak > System voice** |
+| A Siri voice id | That Siri voice, for languages the expressive voices don't cover |
 
-The `-Xlinker` options work around a link error with the macOS 27.3 SDK. Without that error, its Homebrew formula works too.
-
-```ini
-voice = siri | Zoe (Premium)
-```
-
-macOS refuses the expressive voice at times, such as when it reports critical memory pressure. You then hear the older version of the same voice.
-
-**Other Siri voices**, including Vietnamese, need only Xcode or its command line tools. Use the voice's id:
+For example, to use a Vietnamese Siri voice, with Linh if it isn't available:
 
 ```ini
 vietnamese_voice = com.apple.ttsbundle.gryphon-neural_vi-VN-B_vi-VN_premium | Linh (Vietnamese (Vietnam))
@@ -81,7 +68,7 @@ for v in AVSpeechSynthesisVoice.speechVoices() where v.identifier.contains("siri
 
 ## How it works
 
-The installer copies `agent-speak` to `~/.local/bin` and adds a `Stop` hook to `~/.claude/settings.json` and `~/.codex/hooks.json`. It keeps your other hooks and backs up a file before changing it.
+The installer puts `agent-speak` and its voice helpers in `~/.local/bin` and adds a `Stop` hook to `~/.claude/settings.json` and `~/.codex/hooks.json`. It keeps your other hooks and backs up a file before changing it.
 
 Speech runs in the background, so agents don't wait for it. If several finish together, they speak one at a time. Everything runs on your Mac.
 
@@ -98,3 +85,7 @@ echo '{"last_assistant_message":"Tests pass."}' | AGENT_SPEAK_DRY=1 ./agent-spea
 ```
 
 This removes the hooks and the script, and keeps your settings file.
+
+## Credits
+
+The Siri voice helper is adapted from [siri-tts-cli](https://github.com/maximilianromer/siri-tts-cli) by Max Romer, under the [MIT license](siri/LICENSE).

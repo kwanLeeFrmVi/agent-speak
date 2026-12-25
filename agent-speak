@@ -15,8 +15,8 @@ my %cfg = (
     speed            => 190,    # words per minute (not used by Siri voices)
     max_chars        => 140,
     # Voices to try in order, separated by |. Each is a name from `say -v '?'`,
-    # 'siri' (your Siri voice, needs siri-tts) or a Siri voice id (needs swift).
-    voice            => '',     # empty = system voice
+    # 'siri' (the voice set in System Settings > Siri) or a Siri voice id.
+    voice            => 'siri', # empty = system voice
     vietnamese_voice => 'Linh (Vietnamese (Vietnam))',
 );
 if (open my $fh, '<', "$ENV{HOME}/.config/agent-speak/config") {
@@ -63,25 +63,18 @@ flock $lock, LOCK_EX;
 my $vi = $msg =~ /[\x{0103}\x{0111}\x{01A1}\x{01B0}\x{1EA0}-\x{1EF9}]/i;
 my @voices = split /\s*\|\s*/, $vi ? $cfg{vietnamese_voice} : $cfg{voice};
 my $dir = File::Temp->newdir;
-$ENV{PATH} = "$ENV{HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+$ENV{PATH} = '/usr/bin:/bin';
 
 # The last resort is `say` with the system voice.
 for my $voice (@voices, '') {
-    my ($audio, @cmd);
+    my $audio;
     if ($voice eq 'siri') {
-        # Follow the voice, pace and expressivity chosen in System Settings > Siri.
-        my $set = `defaults read com.apple.assistant.backedup "Output Voice"`;
-        my %siri = $set =~ /(\w+) = "?([\w-]+)"?;/g;
-        next unless $siri{Name};
-        $audio = "$dir/siri.wav";
-        @cmd = ('siri-tts', 'synthesize', '-v', $siri{Name}, '--language', $siri{Language}, '-o', $audio);
-        push @cmd, '--generation', 'expressive', '--pace', $siri{PacePreset}, '--expressivity', $siri{ExpressivityPreset}
-            if $siri{PacePreset} && $siri{ExpressivityPreset};
-        # Prefer the expressive voice; accept the older version of it if macOS refuses.
-        last if speak($audio, @cmd) || speak($audio, @cmd, '--allow-voice-fallback');
-    } elsif ($voice =~ /^com\.apple\./) {
+        # The voice, pace and expressivity chosen in System Settings > Siri.
         $audio = "$dir/siri.caf";
-        last if speak($audio, 'xcrun', 'swift', "$ENV{HOME}/.local/bin/agent-speak-siri.swift", $voice, $audio);
+        last if speak($audio, "$ENV{HOME}/.local/bin/agent-speak-siri", $audio);
+    } elsif ($voice =~ /^com\.apple\./) {
+        $audio = "$dir/voice.caf";
+        last if speak($audio, 'xcrun', 'swift', "$ENV{HOME}/.local/bin/agent-speak-voice.swift", $voice, $audio);
     } else {
         # `say` has no volume option, so render to a file and play that.
         $audio = "$dir/say.aiff";

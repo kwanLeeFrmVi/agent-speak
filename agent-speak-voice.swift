@@ -1,4 +1,4 @@
-// Renders text with a Siri voice: swift agent-speak-siri.swift <voice id> <output file>, text on stdin.
+// Renders text with a Siri voice: swift agent-speak-voice.swift <voice id> <output file>, text on stdin.
 // Must run interpreted: macOS shows Siri voices to Apple's swift runner, not to compiled programs.
 import AVFoundation
 

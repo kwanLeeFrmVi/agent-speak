@@ -10,6 +10,6 @@ speed = 190
 max_chars = 140
 
 # Voices to try in order, separated by |   (empty = system voice)
-# Names from: say -v '?'   For Siri voices, see the README.
-voice =
+# siri = the voice set in System Settings > Siri. Other names: say -v '?'
+voice = siri
 vietnamese_voice = Linh (Vietnamese (Vietnam))

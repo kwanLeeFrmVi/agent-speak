@@ -1,0 +1,33 @@
+// swift-interface-format-version: 1.0
+// swift-module-flags: -target arm64-apple-macosx26.0 -enable-objc-interop -enable-library-evolution -module-name SiriTTSService
+// The part of a private macOS framework that main.swift uses. Adapted from siri-tts-cli, see LICENSE.
+import CoreAudioTypes
+import Foundation
+import Swift
+
+public class SynthesisVoice : Foundation.NSObject {
+  public var language: Swift.String { get set }
+  public var name: Swift.String? { get set }
+  public var assetKey: Swift.String { get }
+}
+public class AudioData : Foundation.NSObject {
+  public var audioData: Foundation.Data { get set }
+  public var asbd: CoreAudioTypes.AudioStreamBasicDescription { get set }
+  public var packetDescriptions: Foundation.Data { get set }
+  public var packetCount: Swift.Int { get set }
+}
+public class SynthesisContext : Foundation.NSObject {
+  public var didGenerateAudio: ((SiriTTSService.AudioData) -> Swift.Void)? { get set }
+}
+public class BaseRequest : Foundation.NSObject {}
+public class SynthesisRequest : SiriTTSService.BaseRequest {
+  public init(text: Swift.String, voice: SiriTTSService.SynthesisVoice)
+  public var synthesisContext: SiriTTSService.SynthesisContext { get set }
+}
+public class DaemonSession : Foundation.NSObject {
+  public var _clientId: Swift.String? { get set }
+  override public init()
+  public func downloadedVoices(matching: SiriTTSService.SynthesisVoice?, reply: @escaping ([SiriTTSService.SynthesisVoice]) -> Swift.Void)
+  public func predefinedVoices() async throws -> [SiriTTSService.SynthesisVoice]
+  public func synthesize(request: SiriTTSService.SynthesisRequest, didFinish: @escaping (Swift.Error?) -> Swift.Void)
+}

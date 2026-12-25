@@ -39,11 +39,27 @@ remove_hook() {
     else . end'
 }
 
+# Builds the helper that renders your Siri voice.
+build_siri() {
+  [ "$(uname -m)" = arm64 ] && xcode-select -p >/dev/null 2>&1 || return 1
+  local dir ok=0
+  dir=$(mktemp -d) || return 1
+  mkdir "$dir/SiriTTSService.swiftmodule"
+  cp "$src/siri/SiriTTSService.swiftinterface" "$dir/SiriTTSService.swiftmodule/arm64-apple-macos.swiftinterface"
+  # The SDK's copy of this private framework can lack symbols that macOS has, so look them up at run time.
+  xcrun swiftc -O "$src/siri/main.swift" -I "$dir" -o "$dir/agent-speak-siri" \
+    -F "$(xcrun --show-sdk-path)/System/Library/PrivateFrameworks" \
+    -Xlinker -weak_framework -Xlinker SiriTTSService -Xlinker -undefined -Xlinker dynamic_lookup \
+    >"$dir/log" 2>&1 && install -m 755 "$dir/agent-speak-siri" "$bin-siri" || { cat "$dir/log" >&2; ok=1; }
+  rm -rf "$dir"
+  return $ok
+}
+
 case "${1:-}" in
   --uninstall)
     remove_hook "$claude/settings.json" Claude
     remove_hook "$codex/hooks.json" Codex
-    rm -f "$bin" "$bin-siri.swift"
+    rm -f "$bin" "$bin-voice.swift" "$bin-siri"
     echo "Uninstalled. Your settings are still in $config"
     exit ;;
   '') ;;
@@ -54,7 +70,8 @@ esac
 
 mkdir -p "$(dirname "$bin")" "$(dirname "$config")"
 install -m 755 "$src/agent-speak" "$bin"
-install -m 644 "$src/agent-speak-siri.swift" "$bin-siri.swift"
+install -m 644 "$src/agent-speak-voice.swift" "$bin-voice.swift"
+build_siri || echo "Siri voice not available (needs Apple silicon and: xcode-select --install). Using other voices."
 [ -e "$config" ] || cp "$src/config.example" "$config"
 
 [ ! -d "$claude" ] || add_hook "$claude/settings.json" Claude
