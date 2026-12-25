@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 # Stop hook for Claude Code and Codex: speaks the first sentence of the reply
-# with macOS `say`. Usage: agent-speak <agent name>  (hook JSON on stdin)
+# with a macOS voice. Usage: agent-speak <agent name>  (hook JSON on stdin)
 # Set AGENT_SPEAK_DRY=1 to print the message instead of speaking it.
 use strict;
 use warnings;
@@ -12,8 +12,10 @@ use POSIX 'setsid';
 # Defaults; override them in ~/.config/agent-speak/config (key = value).
 my %cfg = (
     volume           => 0.5,    # 0 = silent, 1 = full system volume
-    speed            => 190,    # words per minute
+    speed            => 190,    # words per minute (not used by Siri voices)
     max_chars        => 140,
+    # Voices to try in order, separated by |. Each is a name from `say -v '?'`,
+    # 'siri' (your Siri voice, needs siri-tts) or a Siri voice id (needs swift).
     voice            => '',     # empty = system voice
     vietnamese_voice => 'Linh (Vietnamese (Vietnam))',
 );
@@ -59,11 +61,43 @@ open my $lock, '>', ($ENV{TMPDIR} // '/tmp') . '/agent-speak.lock';
 flock $lock, LOCK_EX;
 
 my $vi = $msg =~ /[\x{0103}\x{0111}\x{01A1}\x{01B0}\x{1EA0}-\x{1EF9}]/i;
-my $voice = $vi ? $cfg{vietnamese_voice} : $cfg{voice};
-# `say` has no volume option, so render to a file and play that.
-my $audio = File::Temp->new(SUFFIX => '.aiff');
-open my $say, '|-', '/usr/bin/say', '-r', $cfg{speed}, ($voice ? ('-v', $voice) : ()),
-    '-o', $audio->filename, '-f', '-' or exit;
-print $say $out;
-close $say or exit;
-system '/usr/bin/afplay', '-v', $cfg{volume}, $audio->filename;
+my @voices = split /\s*\|\s*/, $vi ? $cfg{vietnamese_voice} : $cfg{voice};
+my $dir = File::Temp->newdir;
+$ENV{PATH} = "$ENV{HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+
+# The last resort is `say` with the system voice.
+for my $voice (@voices, '') {
+    my ($audio, @cmd);
+    if ($voice eq 'siri') {
+        # Follow the voice, pace and expressivity chosen in System Settings > Siri.
+        my $set = `defaults read com.apple.assistant.backedup "Output Voice"`;
+        my %siri = $set =~ /(\w+) = "?([\w-]+)"?;/g;
+        next unless $siri{Name};
+        $audio = "$dir/siri.wav";
+        @cmd = ('siri-tts', 'synthesize', '-v', $siri{Name}, '--language', $siri{Language}, '-o', $audio);
+        push @cmd, '--generation', 'expressive', '--pace', $siri{PacePreset}, '--expressivity', $siri{ExpressivityPreset}
+            if $siri{PacePreset} && $siri{ExpressivityPreset};
+        # Prefer the expressive voice; accept the older version of it if macOS refuses.
+        last if speak($audio, @cmd) || speak($audio, @cmd, '--allow-voice-fallback');
+    } elsif ($voice =~ /^com\.apple\./) {
+        $audio = "$dir/siri.caf";
+        last if speak($audio, 'xcrun', 'swift', "$ENV{HOME}/.local/bin/agent-speak-siri.swift", $voice, $audio);
+    } else {
+        # `say` has no volume option, so render to a file and play that.
+        $audio = "$dir/say.aiff";
+        last if speak($audio, 'say', '-r', $cfg{speed}, ($voice ne '' ? ('-v', $voice) : ()), '-o', $audio, '-f', '-');
+    }
+}
+
+# Runs a command that renders $out to a file, then plays it. False if rendering failed.
+sub speak {
+    my ($audio, @cmd) = @_;
+    my $pid = open(my $in, '|-') // return 0;
+    if (!$pid) { alarm 20; exec @cmd or POSIX::_exit(127) }
+    local $SIG{PIPE} = 'IGNORE';
+    print $in $out;
+    close $in or return 0;
+    return 0 unless -s $audio;
+    system 'afplay', '-v', $cfg{volume}, $audio;
+    return 1;
+}

@@ -27,10 +27,10 @@ Edit `~/.config/agent-speak/config`. Changes apply from the next message.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `volume` | `0.5` | `0` is silent, `1` is full system volume |
-| `speed` | `190` | Words per minute |
+| `speed` | `190` | Words per minute; Siri voices ignore it |
 | `max_chars` | `140` | Longest message to speak, in characters |
-| `voice` | empty | A name from `say -v '?'`; empty uses the system voice |
-| `vietnamese_voice` | `Linh (Vietnamese (Vietnam))` | Used when a reply contains Vietnamese letters |
+| `voice` | empty | Voices to try in order, separated by `\|`; empty uses the system voice |
+| `vietnamese_voice` | `Linh (Vietnamese (Vietnam))` | The same, for replies that contain Vietnamese letters |
 
 ### Better voices
 
@@ -44,7 +44,40 @@ The voices that come with macOS are basic. Apple's free Premium and Enhanced voi
 voice = Zoe (Premium)
 ```
 
-Siri voices don't work, including the expressive ones in macOS 27. `say` can't select them, and in testing on macOS 27.0.1 it used Samantha even with a Siri voice set as the System Voice.
+### Siri voices
+
+`say` can't use Siri voices, so these need extra tools and rely on private or undocumented parts of macOS that an update could break. List a fallback after each one, separated by `|`.
+
+**Your customized Siri voice** (macOS 27, with the Pace and Expressivity sliders) uses [siri-tts-cli](https://github.com/maximilianromer/siri-tts-cli). It follows the voice you pick in **System Settings > Siri > Voice**.
+
+```sh
+git clone --branch v2.0.0 https://github.com/maximilianromer/siri-tts-cli
+cd siri-tts-cli
+swift build -c release -Xlinker -undefined -Xlinker dynamic_lookup
+cp "$(swift build -c release --show-bin-path)/siri-tts" ~/.local/bin/
+codesign --force --sign - ~/.local/bin/siri-tts
+```
+
+The `-Xlinker` options work around a link error with the macOS 27.3 SDK. Without that error, its Homebrew formula works too.
+
+```ini
+voice = siri | Zoe (Premium)
+```
+
+macOS refuses the expressive voice at times, such as when it reports critical memory pressure. You then hear the older version of the same voice.
+
+**Other Siri voices**, including Vietnamese, need only Xcode or its command line tools. Use the voice's id:
+
+```ini
+vietnamese_voice = com.apple.ttsbundle.gryphon-neural_vi-VN-B_vi-VN_premium | Linh (Vietnamese (Vietnam))
+```
+
+To list the ids of the Siri voices installed on your Mac:
+
+```sh
+echo 'import AVFoundation
+for v in AVSpeechSynthesisVoice.speechVoices() where v.identifier.contains("siri") || v.identifier.contains("gryphon") { print(v.language, v.name, v.identifier) }' > /tmp/voices.swift && swift /tmp/voices.swift
+```
 
 ## How it works
 

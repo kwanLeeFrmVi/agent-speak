@@ -43,7 +43,7 @@ case "${1:-}" in
   --uninstall)
     remove_hook "$claude/settings.json" Claude
     remove_hook "$codex/hooks.json" Codex
-    rm -f "$bin"
+    rm -f "$bin" "$bin-siri.swift"
     echo "Uninstalled. Your settings are still in $config"
     exit ;;
   '') ;;
@@ -54,6 +54,7 @@ esac
 
 mkdir -p "$(dirname "$bin")" "$(dirname "$config")"
 install -m 755 "$src/agent-speak" "$bin"
+install -m 644 "$src/agent-speak-siri.swift" "$bin-siri.swift"
 [ -e "$config" ] || cp "$src/config.example" "$config"
 
 [ ! -d "$claude" ] || add_hook "$claude/settings.json" Claude
