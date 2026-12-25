@@ -43,16 +43,15 @@ my ($line) = grep { /\w/ } split /\n/, $text;
 $line //= 'finished';
 $line =~ s/^\s+|\s+$//g;
 $line =~ s/^(.{10,}?[.!?])\s.*$/$1/;        # first sentence, skipping "Done." alone
-if (length $line > $MAX_CHARS) {            # stop at a pause, or else between words
-    $line =~ s/\s*\([^)]*\)//g;
-    $line =~ s/^(.{15,$MAX_CHARS})(?:[,;:]\s|\s[\x{2013}\x{2014}-]\s|\s(?:because|so|but|which|and|as|if|when|before|after|nên|nhưng|vì|và)\s).*$/$1/
-        or $line =~ s/^(.{1,$MAX_CHARS})\s.*$/$1/;
-    $line =~ s/[\s,;:]+$//;
-}
-$line = substr $line, 0, $MAX_CHARS;
+$line = shorten($line);
 
-my $approval = ($in->{hook_event_name} // '') =~ /^(?:Notification|PermissionRequest)$/;
-my $msg = $approval ? "$agent needs your approval" : "$agent: $line";
+my $msg = "$agent: $line";
+if (($in->{hook_event_name} // '') =~ /^(?:Notification|PermissionRequest)$/) {
+    my ($what, $title) = map { shorten($_) } approval_subject();
+    $msg = $what =~ /\w/ ? "$agent needs approval: $what"
+        : $title =~ /\w/ ? "$agent needs approval in $title"
+        : "$agent needs your approval";
+}
 utf8::encode(my $out = $msg);
 if ($ENV{AGENT_SPEAK_DRY}) { print "$out\n"; exit }
 
@@ -81,7 +80,7 @@ close $queue;
 exit if !@waiting;    # another agent already included this message
 
 chomp @waiting;
-my @approvals = grep { / needs your approval$/ } @waiting;
+my @approvals = grep { /^[^:]* needs (?:your )?approval/ } @waiting;
 my $finished = @waiting - @approvals;
 $out = @waiting == 1 ? $waiting[0] : join ', ',
     (@approvals > 1 ? @approvals . ' approvals waiting' : @approvals),
@@ -121,4 +120,70 @@ sub speak {
     return 0 unless -s $audio;
     system 'afplay', '-v', $cfg{volume}, $audio;
     return 1;
+}
+
+# Cuts text to max_chars: at a pause if there is one, or else between words.
+sub shorten {
+    my ($line) = @_;
+    if (length $line > $MAX_CHARS) {
+        $line =~ s/\s*\([^)]*\)//g;
+        $line =~ s/^(.{15,$MAX_CHARS})(?:[,;:]\s|\s[\x{2013}\x{2014}-]\s|\s(?:because|so|but|which|and|as|if|when|before|after|nên|nhưng|vì|và)\s).*$/$1/
+            or $line =~ s/^(.{1,$MAX_CHARS})\s.*$/$1/;
+        1 while $line =~ s/(?:[\s,;:]+|\s(?:a|an|the|in|on|at|to|of|for|from|with|and|or|current))$//;
+    }
+    return substr $line, 0, $MAX_CHARS;
+}
+
+# Returns (what the agent wants to do, title of the thread); either can be ''.
+sub approval_subject {
+    my ($tool, $input, $title) = ($in->{tool_name}, $in->{tool_input}, '');
+    # Claude Code names only the tool, so find the request in the session file.
+    ($tool, $input, $title) = from_transcript() if !defined $tool;
+    my $what = defined $tool ? describe($tool, ref $input eq 'HASH' ? $input : {}) : '';
+    s/\s+/ /g for $what, $title;
+    $what =~ s/^\s*(?:(?:do you want to|would you like to|can i|may i|should i)\s+)?(?:allow\s+(?:me to\s+)?)?//i;
+    $what =~ s/[\s?.!]+$//;
+    return ($what, $title);
+}
+
+sub describe {
+    my ($tool, $input) = @_;
+    for my $key ('description', 'justification') {
+        return $input->{$key} if !ref $input->{$key} && ($input->{$key} // '') =~ /\w/;
+    }
+    my $path = $input->{file_path} // $input->{notebook_path};
+    my $command = $input->{command} // '';
+    $command = join ' ', @$command if ref $command eq 'ARRAY';
+    ($path) = $command =~ /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m if !defined $path;
+    return 'edit ' . $path =~ s{.*/}{}r if defined $path;
+    return "open $1" if ($input->{url} // '') =~ m{^https?://(?:www\.)?([^/:?#]+)};
+    # Only the program and subcommand: arguments are long and may hold secrets.
+    return join ' ', 'run', grep { defined } $1 =~ s{.*/}{}r, $2
+        if $command =~ /^\s*(?:cd\s+\S+\s*&&\s*)?([\w.\/-]+)(?:\s+([a-z][a-z-]*)(?=\s|$))?/;
+    return "use $1" =~ tr/_-/  /r if $tool =~ /^mcp__.+?__(.+)$/;
+    return '';
+}
+
+# Returns (tool, input, title). The tool is left out unless exactly one request matches.
+sub from_transcript {
+    open my $fh, '<', $in->{transcript_path} // '' or return (undef, undef, '');
+    my $tail = 4_000_000;    # session files can be over 100 MB
+    seek $fh, -$tail, 2 if -s $fh > $tail;
+    my (%answered, @pending, $id, %title);
+    for my $row (reverse <$fh>) {
+        if ($row =~ /^\{"type":"(ai|custom)-title"/) {
+            $title{$1} //= (eval { decode_json($row) } || {})->{"$1Title"};
+        } elsif ($row =~ /"type":"tool_result"/ && $row !~ /^\{"type":"api-/) {
+            $answered{$1} = 1 while $row =~ /"tool_use_id":"([^"]+)"/g;
+        } elsif ($row =~ /"type":"tool_use"/ && $row !~ /^\{"type":"api-/) {
+            my $message = (eval { decode_json($row) } || {})->{message} || {};
+            next if ($message->{role} // '') ne 'assistant';
+            $id //= $message->{id} // '';
+            next if ($message->{id} // '') ne $id;    # only the latest message can be waiting
+            push @pending, grep { ref && ($_->{type} // '') eq 'tool_use' } @{ $message->{content} };
+        }
+    }
+    my ($name) = ($in->{message} // '') =~ /permission to use (\S+)/;
+    @pending = grep { !$answered{$_->{id}} && $_->{name} eq ($name // '') } @pending;
+    return (@pending == 1 ? ($pending[0]{name}, $pending[0]{input}) : (undef, undef), $title{custom} // $title{ai} // '');
 }

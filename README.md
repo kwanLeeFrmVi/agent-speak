@@ -4,7 +4,9 @@ Speaks a short message on macOS when Claude Code or Codex finishes a response or
 
 You hear the agent's name and a few words from the start of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
 
-When an agent is waiting for you, you hear "Claude needs your approval". Claude Code sends this after about 6 seconds, so you won't hear it if you answer right away.
+When an agent is waiting for you, you hear what it wants to do, for example "Claude needs approval: Delete the build folder". If that isn't clear, you hear the thread's title when there is one: "Claude needs approval in Fix login page". The description is written by the agent, so read the actual request before you approve it.
+
+Claude Code sends this after about 6 seconds, so you won't hear it if you answer right away.
 
 **Hear it** (GitHub mutes videos, so turn the sound on):
 
