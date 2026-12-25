@@ -4,7 +4,7 @@ Speaks a short message on macOS when Claude Code or Codex finishes a response, u
 
 You hear the agent's name and a few words from the start of its reply, for example "Claude: Tests pass on v1.2.3 now". Code blocks, headings, tables and link addresses are skipped.
 
-![Demo: Claude and Codex finish tasks, and the Mac speaks a short message for each](demo.svg)
+https://github.com/user-attachments/assets/d796671a-70f6-4f5f-b98a-4ff0db3b9d8b
 
 ## Install
 
