@@ -8,6 +8,10 @@ When an agent is waiting for you, you hear what it wants to do, for example "Cla
 
 Claude Code sends this after about 6 seconds, so you won't hear it if you answer right away.
 
+When Codex reviews approvals automatically (`approvals_reviewer = "auto_review"`), you don't hear them.
+
+When a Codex agent hands work to other Codex agents, you hear only the main one finish. You still hear the others if they need your approval.
+
 **Hear it** (GitHub mutes videos, so turn the sound on):
 
 https://github.com/user-attachments/assets/d796671a-70f6-4f5f-b98a-4ff0db3b9d8b

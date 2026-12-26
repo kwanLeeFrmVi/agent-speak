@@ -29,6 +29,7 @@ my $MAX_CHARS = $cfg{max_chars} =~ /^[1-9]\d*$/ ? $cfg{max_chars} : 60;
 
 my $agent = shift // 'Agent';
 my $in = eval { decode_json(do { local $/; <STDIN> }) } || {};
+exit if delegated();
 my $text = $in->{last_assistant_message} // '';
 
 $text =~ s/```.*?(?:```|\z)/\n/gs;          # code blocks
@@ -47,6 +48,7 @@ $line = shorten($line);
 
 my $msg = "$agent: $line";
 if (($in->{hook_event_name} // '') =~ /^(?:Notification|PermissionRequest)$/) {
+    exit if auto_reviewed();
     my ($what, $title) = map { shorten($_) } approval_subject();
     $msg = $what =~ /\w/ ? "$agent needs approval: $what"
         : $title =~ /\w/ ? "$agent needs approval in $title"
@@ -144,6 +146,26 @@ sub approval_subject {
     $what =~ s/^\s*(?:(?:do you want to|would you like to|can i|may i|should i)\s+)?(?:allow\s+(?:me to\s+)?)?//i;
     $what =~ s/[\s?.!]+$//;
     return ($what, $title);
+}
+
+# True when a Codex agent started by another agent finishes: only the main one is announced.
+sub delegated {
+    return 0 if ($in->{hook_event_name} // '') ne 'Stop';
+    open my $fh, '<', $in->{transcript_path} // '' or return 0;
+    my $first = eval { decode_json(scalar(<$fh>) // '') } || {};
+    return 0 if ($first->{type} // '') ne 'session_meta';
+    return ($first->{payload}{thread_source} // '') =~ /^(?:subagent|guardian_review)$/;
+}
+
+# Codex runs this hook even when its automatic reviewer, not you, will answer.
+# Only the session file says so, in the settings recorded at the start of each turn.
+sub auto_reviewed {
+    return 0 if $in->{hook_event_name} ne 'PermissionRequest';
+    open my $fh, '<', $in->{transcript_path} // '' or return 0;
+    my $turn;
+    while (<$fh>) { $turn = $_ if /^\{[^{]*"type":"turn_context"/ }
+    my $settings = (eval { decode_json($turn // '') } || {})->{payload} || {};
+    return ($settings->{approvals_reviewer} // '') =~ /^(?:auto_review|guardian_subagent)$/;
 }
 
 sub describe {
