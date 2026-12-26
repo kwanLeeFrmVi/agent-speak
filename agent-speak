@@ -153,7 +153,6 @@ sub delegated {
     return 0 if ($in->{hook_event_name} // '') ne 'Stop';
     open my $fh, '<', $in->{transcript_path} // '' or return 0;
     my $first = eval { decode_json(scalar(<$fh>) // '') } || {};
-    return 0 if ($first->{type} // '') ne 'session_meta';
     return ($first->{payload}{thread_source} // '') =~ /^(?:subagent|guardian_review)$/;
 }
 
