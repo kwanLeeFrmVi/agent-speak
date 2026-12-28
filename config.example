@@ -1,5 +1,13 @@
 # Changes apply from the next message.
 
+# on or off, for each agent
+claude = on
+codex = on
+
+# on or off, for each kind of message
+finished = on
+approvals = on
+
 # 0 = silent, 1 = full system volume
 volume = 0.5
 

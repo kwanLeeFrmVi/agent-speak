@@ -12,6 +12,10 @@ use POSIX 'setsid';
 
 # Defaults; override them in ~/.config/agent-speak/config (key = value).
 my %cfg = (
+    claude           => 'on',   # off = never speak for this agent
+    codex            => 'on',
+    finished         => 'on',   # finished responses
+    approvals        => 'on',   # approval requests
     volume           => 0.5,    # 0 = silent, 1 = full system volume
     speed            => 190,    # words per minute (not used by Siri voices)
     max_chars        => 60,
@@ -29,6 +33,11 @@ my $MAX_CHARS = $cfg{max_chars} =~ /^[1-9]\d*$/ ? $cfg{max_chars} : 60;
 
 my $agent = shift // 'Agent';
 my $in = eval { decode_json(do { local $/; <STDIN> }) } || {};
+my $event = $in->{hook_event_name} // '';
+my $needs_approval = $event =~ /^(?:Notification|PermissionRequest)$/;
+exit if ($cfg{lc $agent} // '') eq 'off';
+exit if $needs_approval && $cfg{approvals} eq 'off';
+exit if $event eq 'Stop' && $cfg{finished} eq 'off';
 exit if delegated();
 my $text = $in->{last_assistant_message} // '';
 
@@ -47,7 +56,7 @@ $line =~ s/^(.{10,}?[.!?])\s.*$/$1/;        # first sentence, skipping "Done." a
 $line = shorten($line);
 
 my $msg = "$agent: $line";
-if (($in->{hook_event_name} // '') =~ /^(?:Notification|PermissionRequest)$/) {
+if ($needs_approval) {
     exit if auto_reviewed();
     my ($what, $title) = map { shorten($_) } approval_subject();
     $msg = $what =~ /\w/ ? "$agent needs approval: $what"
@@ -150,7 +159,7 @@ sub approval_subject {
 
 # True when a Codex agent started by another agent finishes: only the main one is announced.
 sub delegated {
-    return 0 if ($in->{hook_event_name} // '') ne 'Stop';
+    return 0 if $event ne 'Stop';
     open my $fh, '<', $in->{transcript_path} // '' or return 0;
     my $first = eval { decode_json(scalar(<$fh>) // '') } || {};
     return ($first->{payload}{thread_source} // '') =~ /^(?:subagent|guardian_review)$/;
@@ -159,7 +168,7 @@ sub delegated {
 # Codex runs this hook even when its automatic reviewer, not you, will answer.
 # Only the session file says so, in the settings recorded at the start of each turn.
 sub auto_reviewed {
-    return 0 if $in->{hook_event_name} ne 'PermissionRequest';
+    return 0 if $event ne 'PermissionRequest';
     open my $fh, '<', $in->{transcript_path} // '' or return 0;
     my $turn;
     while (<$fh>) { $turn = $_ if /^\{[^{]*"type":"turn_context"/ }

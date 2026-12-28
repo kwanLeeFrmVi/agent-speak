@@ -1,5 +1,6 @@
 #!/bin/bash
-# Usage: ./install.sh              install or update
+# Usage: ./install.sh              install or update, then open the settings menu
+#                                  (no menu when there is no terminal)
 #        ./install.sh --uninstall  remove the hooks and script (keeps your config)
 set -euo pipefail
 
@@ -17,6 +18,7 @@ bin="$HOME/.local/bin/agent-speak"
 config="$HOME/.config/agent-speak/config"
 claude="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 codex="${CODEX_HOME:-$HOME/.codex}"
+. "$src/menu.sh"
 
 [ "$(uname)" = Darwin ] || { echo "agent-speak needs macOS." >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required: brew install jq" >&2; exit 1; }
@@ -68,15 +70,17 @@ build_siri() {
   return $ok
 }
 
+uninstall() {
+  remove_hook "$claude/settings.json" Claude Stop
+  remove_hook "$claude/settings.json" Claude Notification
+  remove_hook "$codex/hooks.json" Codex Stop
+  remove_hook "$codex/hooks.json" Codex PermissionRequest
+  rm -f "$bin" "$bin-voice.swift" "$bin-siri" "$(dirname "$config")/lock" "$(dirname "$config")/queue"
+  echo "Uninstalled. Your settings are still in $config"
+}
+
 case "${1:-}" in
-  --uninstall)
-    remove_hook "$claude/settings.json" Claude Stop
-    remove_hook "$claude/settings.json" Claude Notification
-    remove_hook "$codex/hooks.json" Codex Stop
-    remove_hook "$codex/hooks.json" Codex PermissionRequest
-    rm -f "$bin" "$bin-voice.swift" "$bin-siri" "$(dirname "$config")/lock" "$(dirname "$config")/queue"
-    echo "Uninstalled. Your settings are still in $config"
-    exit ;;
+  --uninstall) uninstall; exit ;;
   '') ;;
   *) echo "Usage: ./install.sh [--uninstall]" >&2; exit 2 ;;
 esac
@@ -98,4 +102,5 @@ if [ -d "$codex" ]; then
   add_hook "$codex/hooks.json" Codex PermissionRequest
   echo "Codex: if you have not approved both hooks yet (Stop and PermissionRequest), run codex, type /hooks, and trust: $bin Codex"
 fi
-echo "Installed. Volume, speed and voice: $config"
+echo "Installed. Settings: $config"
+if can_show_menu; then menu; fi

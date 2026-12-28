@@ -24,26 +24,25 @@ You need macOS, [`jq`](https://jqlang.org) (`brew install jq` if you don't have 
 curl -fsSL https://raw.githubusercontent.com/kwanLeeFrmVi/agent-speak/main/install.sh | bash
 ```
 
-Then hear it for yourself:
-
-```sh
-echo '{"last_assistant_message":"Your agents can talk now."}' | ~/.local/bin/agent-speak Claude
-```
+It installs agent-speak and opens a menu, where you can choose **Hear it**, turn agents on or off, change settings, or uninstall. Without a terminal, such as in a script, it installs and skips the menu.
 
 **Codex needs one more step.** It ignores new hooks until you approve them: run `codex`, type `/hooks`, and trust the two hooks that end in `agent-speak Codex` (Stop and PermissionRequest).
 
 Sessions that are already open may need a restart.
 
-To update, run the install command again. Your settings are kept.
+To update or to open the menu again, run the same command. Your settings are kept.
 
 To read the code first, clone the repo and run `./install.sh`.
 
 ## Settings
 
-Edit `~/.config/agent-speak/config`. Changes apply from the next message.
+Run the install command again to change these in the menu, or edit `~/.config/agent-speak/config`. Changes apply from the next message.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
+| `claude`, `codex` | `on` | `off` silences that agent |
+| `finished` | `on` | `off` silences finished responses |
+| `approvals` | `on` | `off` silences approval requests |
 | `volume` | `0.5` | `0` is silent, `1` is full system volume |
 | `speed` | `190` | Words per minute; Siri voices ignore it |
 | `max_chars` | `60` | Longest message to speak, in characters |
@@ -122,6 +121,8 @@ All of these work with Claude Code and Codex on macOS. Checked on 25 December 20
 Keep in mind that the default voice here relies on [a private part of macOS](#your-siri-voice), so an update could break it.
 
 ## Uninstall
+
+Choose **Uninstall** in the menu, or run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kwanLeeFrmVi/agent-speak/main/install.sh | bash -s -- --uninstall
